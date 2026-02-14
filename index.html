@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Puzzle Step-by-Step (7% Opacity)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap');
+        
+        body {
+            font-family: 'Kanit', sans-serif;
+            touch-action: manipulation;
+            background-color: #f8fafc;
+            user-select: none;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .main-card {
+            background-color: #ffffff;
+            width: 95%;
+            max-width: 400px;
+            border-radius: 3.5rem;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        .target-section {
+            background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%);
+            position: relative;
+        }
+
+        /* เฉลยแบบขั้นตอน: ความชัดคงที่ 7% (0.07) ตามคำขอ */
+        /* ไม่มีการเปลี่ยนค่าเมื่อมีการโต้ตอบใดๆ กับหน้าจอ */
+        .stealth-hint {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            font-size: 0.5rem;
+            color: rgba(255, 255, 255, 0.07); 
+            pointer-events: none;
+            text-align: right;
+            line-height: 1.3;
+            font-weight: 400;
+        }
+
+        .number-node {
+            transition: transform 0.1s;
+        }
+        .number-node:active {
+            transform: scale(0.92);
+        }
+        
+        .btn-primary {
+            width: 100%;
+            padding: 1.25rem 0;
+            background-color: #4f46e5;
+            color: white;
+            border-radius: 1.5rem;
+            font-size: 1.25rem;
+            font-weight: 600;
+            box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.3);
+            transition: all 0.2s;
+        }
+
+        .btn-primary:active {
+            transform: scale(0.97);
+            background-color: #4338ca;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-card">
+        <div class="target-section p-12 text-center text-white">
+            <!-- เฉลยขั้นตอนการทำ จาง 7% นิ่งๆ ที่มุมขวาบน -->
+            <div id="solution-hint" class="stealth-hint"></div>
+            
+            <p class="text-indigo-200 text-xs font-medium tracking-[0.3em] uppercase mb-2">TARGET</p>
+            <div id="target-number" class="text-8xl font-black tracking-tighter">--</div>
+        </div>
+
+        <div class="p-8 space-y-8 bg-white">
+            <div id="numbers-grid" class="grid grid-cols-2 gap-4"></div>
+            <div class="pt-2 pb-4">
+                <button id="refresh-btn" class="btn-primary" onclick="generateGame()">
+                    สุ่มโจทย์ใหม่
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const hintDisplay = document.getElementById('solution-hint');
+        const gridContainer = document.getElementById('numbers-grid');
+        const targetDisplay = document.getElementById('target-number');
+        const actionBtn = document.getElementById('refresh-btn');
+
+        // ฟังก์ชันคำนวณและเก็บขั้นตอน Step-by-Step
+        function solveWithSteps(nums, target) {
+            const memo = new Set();
+            
+            function backtrack(currentNums, steps) {
+                const state = currentNums.slice().sort().join(',');
+                if (memo.has(state) || memo.size > 5000) return null;
+
+                if (currentNums.length === 1) {
+                    return Math.abs(currentNums[0] - target) < 0.01 ? steps : null;
+                }
+
+                for (let i = 0; i < currentNums.length; i++) {
+                    for (let j = 0; j < currentNums.length; j++) {
+                        if (i === j) continue;
+
+                        const a = currentNums[i], b = currentNums[j];
+                        const nextNums = [];
+                        for (let k = 0; k < currentNums.length; k++) {
+                            if (k !== i && k !== j) nextNums.push(currentNums[k]);
+                        }
+
+                        const ops = [
+                            { s: '^', v: (a > 1 && a <= 9 && b >= 2 && b <= 3) ? Math.pow(a, b) : NaN },
+                            { s: '*', v: a * b },
+                            { s: '+', v: a + b },
+                            { s: '-', v: a - b },
+                            { s: '/', v: (b !== 0 && a % b === 0) ? a / b : NaN }
+                        ];
+
+                        for (let o of ops) {
+                            if (isNaN(o.v) || !isFinite(o.v) || Math.abs(o.v) > 20000) continue;
+                            
+                            const displayOp = o.s === '^' ? '^' : o.s;
+                            const stepStr = `${a}${displayOp}${b}=${o.v}`.replace(/\*/g, '×').replace(/\//g, '÷');
+                            const res = backtrack([...nextNums, o.v], [...steps, stepStr]);
+                            if (res) return res;
+                        }
+                    }
+                }
+                memo.add(state);
+                return null;
+            }
+            return backtrack(nums, []);
+        }
+
+        function generateGame() {
+            actionBtn.disabled = true;
+            actionBtn.textContent = "กำลังคำนวณ...";
+            
+            setTimeout(() => {
+                let found = false, target, nums, steps;
+                let safety = 0;
+
+                while (!found && safety < 500) {
+                    target = Math.floor(Math.random() * 120) + 1;
+                    nums = Array.from({ length: 4 }, () => Math.floor(Math.random() * 9) + 1);
+                    steps = solveWithSteps(nums, target);
+                    if (steps) found = true;
+                    safety++;
+                }
+
+                targetDisplay.textContent = target;
+                gridContainer.innerHTML = '';
+                nums.forEach(n => {
+                    const el = document.createElement('div');
+                    el.className = 'number-node bg-slate-50 h-28 flex items-center justify-center text-5xl font-bold text-slate-700 rounded-[2.5rem] border border-slate-100 shadow-sm';
+                    el.textContent = n;
+                    gridContainer.appendChild(el);
+                });
+
+                // แสดงวิธีทำแบบแยกบรรทัด
+                hintDisplay.innerHTML = steps ? steps.join('<br>') : '';
+                actionBtn.disabled = false;
+                actionBtn.textContent = "สุ่มโจทย์ใหม่";
+            }, 50);
+        }
+
+        window.onload = generateGame;
+    </script>
+</body>
+</html>
+
